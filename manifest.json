@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "页译 · Leaf Translate",
+  "version": "1.2.0",
+  "minimum_chrome_version": "119",
+  "description": "用自己的大模型 API 翻译网页、选中文字和电子书。支持双语对照、阅读侧栏与截图翻译。",
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "activeTab",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "action": {
+    "default_title": "页译",
+    "default_popup": "popup.html"
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "panel.js",
+        "region.js",
+        "content.js"
+      ],
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "toggle": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "翻译网页或恢复原文"
+    },
+    "read": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "打开或关闭阅读侧栏"
+    },
+    "select": {
+      "suggested_key": {
+        "default": "Alt+Shift+X"
+      },
+      "description": "翻译选中的文字"
+    }
+  }
+}

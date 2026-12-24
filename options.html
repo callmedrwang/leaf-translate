@@ -1,0 +1,60 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>页译 · 设置</title><link rel="stylesheet" href="ui.css"></head>
+<body class="opts">
+<header><img src="icon48.png" width="39" height="39" alt=""><div><strong>页译</strong><small>LEAF TRANSLATE</small></div><span class="right">扩展设置 · 1.1.0</span></header>
+<main>
+<nav><button id="modelTab" class="chosen">模型与语言</button><button id="cacheTab">缓存与暂停</button></nav>
+<div id="readingPanel" hidden>
+<h1>按你的节奏阅读</h1>
+<p>本页操作即时保存，无需再点「保存设置」。</p>
+<section>
+<h2>正在翻译的网页</h2>
+<div id="running"></div>
+<p>暂停会保留当前译文，停止发出新请求。已提交的请求仍可完成并计费。点击继续后，阅读侧栏会读取眼前的书页。</p>
+<label>自动暂停<select id="pace"><option value="0">仅手动暂停</option><option value="1">每发送 1 批后暂停</option><option value="3">每发送 3 批后暂停</option><option value="5">每发送 5 批后暂停</option></select></label>
+<p>下次启动网页翻译时生效。阅读侧栏每批最多 4 段，普通网页最多 12 段。命中缓存不计批次。</p>
+</section>
+<section>
+<h2>本地译文缓存</h2>
+<label class="check"><input type="checkbox" id="cacheEnabled">保留译文，遇到相同内容优先使用缓存</label>
+<p>网页、阅读侧栏、划词、文本和相同截图均可复用。按目标语言、接口、模型和翻译要求区分。刷新和重启后仍保留，关闭开关不会删除已有记录。正在翻译的页面下次启动时采用新设置。</p>
+<div class="cacheline"><strong id="entryCount">正在统计…</strong><button id="cacheClear" class="right">清空译文缓存</button></div>
+<div id="siteCacheList"></div>
+<p>译文以明文保存在本机，原文和截图仅用摘要匹配。译文可能包含原文片段。隐私窗口不读写本地译文缓存。卸载扩展或清除扩展数据会丢失缓存。</p>
+<label class="check"><input type="checkbox" id="forceNext">下次强制重译一次</label>
+<p>下一次新启动的网页翻译或手动翻译将跳过旧缓存，使用新译文覆盖匹配记录。网页翻译将持续重译到停止为止，产生 API 费用。浏览器退出后未使用的选项自动取消。</p>
+</section>
+<div id="readingMsg" role="status" hidden></div>
+</div>
+<div id="modelPanel">
+<h1>连接你的翻译模型</h1>
+<p>支持 OpenAI 兼容的 Chat Completions 接口。翻译时直接请求你填写的服务。</p>
+<form id="form">
+<section>
+<h2>模型服务</h2>
+<label>服务预设<select id="preset"><option value="custom">自定义兼容接口</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="qwen">通义千问 · 中国内地</option><option value="local">Ollama · 本机</option></select></label>
+<label>API 地址<input type="url" id="url" required placeholder="https://api.example.com/v1" autocomplete="off"></label>
+<p id="destination"></p>
+<label>API Key<div class="key"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="本机接口可留空"><button type="button" class="light" id="reveal">显示</button></div></label>
+<p>密钥保存在本机浏览器的扩展存储中，未加密、不参与同步。请核对上方域名，建议使用限额密钥。更换服务域名会清空输入框里的密钥。</p>
+<button class="light" id="models" type="button">获取模型列表</button> <span id="listResult" role="status"></span>
+<div id="chooser" hidden><label>选择可用文本模型<select id="available"></select></label></div>
+<div class="row"><label>文本模型<input id="model" required spellcheck="false" placeholder="填写模型 ID"></label><label>识图模型（可选）<input id="vision" spellcheck="false" placeholder="默认使用文本模型"></label></div>
+<p>两个模型共用 API 地址和密钥。截图翻译需要模型支持 image_url 图片输入。</p>
+<button class="light" id="test" type="button">测试连接</button> <span id="testResult" role="status" style="user-select:text"></span>
+<p>测试使用上方输入的配置发送短句。保存后，网页翻译才使用这些设置。若报错，复制提示前请检查是否含有私人信息。</p>
+</section>
+<section>
+<h2>翻译偏好</h2>
+<div class="row"><label>译为<select id="lang"></select></label><label>网页默认模式<select id="mode"><option value="dual">双语对照</option><option value="only">仅看译文</option><option value="read">阅读侧栏</option></select></label></div>
+<label>翻译要求<textarea id="style" rows="3" maxlength="800" placeholder="例如，保留学术术语的英文原名"></textarea></label>
+<label class="check"><input id="select" type="checkbox">选中文字后显示翻译按钮</label>
+<label class="check"><input id="visibleOnly" type="checkbox">普通网页只翻译当前可见区域</label>
+<p>开启后，网页翻译会先处理屏幕中可见的正文和界面文字。滚动后再翻译新的区域，适合长文档和技术文档。</p>
+<label class="check"><input id="single" type="checkbox">逐段请求，适用于无法按数组返回的模型</label>
+<p>逐段请求可能增加费用。每次网页翻译最多发送约 8 万字符或 150 次请求。网页译文会插入原页面，所在网站可能读取。保存或清除配置会停止所有标签页中的网页翻译。</p>
+</section>
+<div class="bar"><button type="button" id="clear">清除配置</button><span id="msg" role="status"></span><button class="primary right" type="submit">保存设置</button></div>
+</form>
+<section class="tips"><h2>阅读电子书</h2><p>在 Z-Library 中打开书籍，点击扩展并选择「阅读侧栏」。翻页后稍等片刻，译文会自动更新。无法读取的图片书页可以用「截图翻译」。</p>
+<p>Alt + Shift + T　网页翻译 / 恢复原文<br>Alt + Shift + R　打开 / 关闭阅读侧栏<br>Alt + Shift + X　翻译选中文字</p></section>
+</div></main><script src="ui.js"></script><script src="options.js"></script><script src="reading.js"></script></body></html>

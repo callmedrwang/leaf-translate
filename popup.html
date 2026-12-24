@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>页译</title><link rel="stylesheet" href="ui.css"></head>
+<body class="pop"><header><img src="icon48.png" width="33" height="33" alt=""><div><strong>页译</strong><small>LEAF TRANSLATE</small></div><button id="options" class="light right">设置</button></header>
+<main>
+<div id="welcome" hidden>先在设置中连接模型，保存后即可翻译。<button id="configure" class="primary">配置 API</button></div>
+<section id="siteBox" class="sitebox"><div><strong id="siteHost">当前网站</strong><small id="siteState">正在读取网站设置…</small></div><button id="siteToggle" class="light">本站设置</button></section>
+<section class="lang"><span>自动检测</span><span class="arrow">→</span><select id="lang" aria-label="目标语言"></select></section>
+<nav><button data-view="page" class="chosen">网页</button><button data-view="manual">文本</button><button data-view="screen">截图翻译</button></nav>
+<div id="page">
+<div class="modes">
+<button data-mode="dual"><i class="pair"></i><span>双语对照<small>在原段落下方显示译文</small></span></button>
+<button data-mode="only"><i class="solo"></i><span>仅看译文<small>替换网页文字，可恢复原文</small></span></button>
+<button data-mode="read"><i class="book"></i><span>阅读侧栏<small>适合电子书，跟随翻页和滚动</small></span></button>
+</div>
+<button class="primary" id="start">开始翻译</button>
+<div class="row"><button id="pause" class="light full" hidden>暂停翻译</button><button id="stop" class="light full" hidden>停止并恢复原文</button></div>
+</div>
+<div id="manual" hidden>
+<textarea id="source" rows="5" placeholder="粘贴要翻译的文字…" maxlength="8500"></textarea>
+<button class="primary" id="translate">翻译文本</button>
+</div>
+<div id="screen" hidden>
+<p id="bookTip">拖动框选一栏或一段。确认预览后只发送框内内容，译文会留在书页旁边。</p>
+<button id="region" class="primary" style="margin:0 0 8px">框选书页</button>
+<p>预览当前标签页的可见区域，或按 Ctrl + V 粘贴已截取的图片。确认发送后，识图模型会收到预览中的整张图。</p>
+<img alt="当前页截图预览" id="preview" hidden>
+<button id="capture" class="light full">预览当前页</button>
+<button id="send" class="primary" hidden>发送截图并翻译</button>
+</div>
+<p id="msg" role="status" hidden></p>
+<section id="output" hidden><div id="result"></div><button id="copy" class="light full">复制译文</button></section>
+</main>
+<footer><span class="dot"></span><span id="model"></span><span class="right" id="hint">选中文字，点击「译」</span></footer>
+<script src="ui.js"></script><script src="popup.js"></script></body></html>
