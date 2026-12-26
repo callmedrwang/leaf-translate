@@ -1,5 +1,5 @@
 'use strict';
-let id,tab,mode,config,view='page',busy=false;
+let id,tab,mode,config,view='page',busy=false,currentJob=null;
 function pick(v){
   mode=v;
   for(const b of document.querySelectorAll('[data-mode]')){
@@ -8,16 +8,34 @@ function pick(v){
   }
   $('start').textContent=config?.s?'重新开始翻译':mode==='read'?'打开阅读侧栏':'开始翻译';
 }
-function changeView(v){
+function changeView(v,keepOutput=false){
   view=v;
   for(const b of document.querySelectorAll('[data-view]')){
     b.classList.toggle('chosen',v===b.dataset.view);$(b.dataset.view).hidden=v!==b.dataset.view;
   }
   $('model').textContent=config.ready?(view==='screen'?config.vision:config.model):'尚未配置';
-  $('output').hidden=true;message();
+  if(!keepOutput){$('output').hidden=true;message()}
 }
 function previewOff(){
   $('preview').removeAttribute('src');$('preview').hidden=true;$('send').hidden=true;
+}
+function applyPopupJob(job,switchView=false){
+  currentJob=job||null;
+  if(!job)return;
+  if(switchView&&['manual','screen'].includes(job.view))changeView(job.view,true);
+  if(job.kind==='text'&&job.source&&!$('source').value)$('source').value=job.source;
+  if(job.status==='pending'){
+    $('output').hidden=true;
+    message('正在后台翻译，关闭弹窗也不会中断…');
+  }else if(job.status==='done'){
+    message();
+    $('result').textContent=job.result||'';
+    $('output').hidden=false;
+    $('output').scrollIntoView({block:'nearest'});
+  }else if(job.status==='error'){
+    $('output').hidden=true;
+    message(job.error||'翻译失败，请重试。',true);
+  }
 }
 async function run(fn){
   if(busy)return;
@@ -83,14 +101,22 @@ document.addEventListener('paste',e=>{
 });
 function translateInput(image){
   return run(async()=>{
-    if(!image&&!$('source').value.trim())throw Error('请先输入要翻译的文字。');
+    const text=$('source').value.trim();
+    if(!image&&!text)throw Error('请先输入要翻译的文字。');
     $('output').hidden=true;
-    message('正在翻译，请保持弹窗打开…');
     const privateWindow=!!tab.incognito;
-    const result=image?await call('image',{id,image:$('preview').src,privateWindow}):await call('text',{id,text:$('source').value.trim(),privateWindow});
+    if(privateWindow){
+      message('正在翻译，请保持弹窗打开…');
+      const result=image?await call('image',{id,image:$('preview').src,privateWindow}):await call('text',{id,text,privateWindow});
+      if(image)previewOff();
+      message();$('result').textContent=result;$('output').hidden=false;
+      $('output').scrollIntoView({block:'nearest'});
+      return;
+    }
+    const payload=image?{id,kind:'image',image:$('preview').src,privateWindow}:{id,kind:'text',text,privateWindow};
     if(image)previewOff();
-    message();$('result').textContent=result;$('output').hidden=false;
-    $('output').scrollIntoView({block:'nearest'});
+    const job=await call('popupTaskStart',payload);
+    applyPopupJob(job);
   });
 }
 $('send').onclick=()=>translateInput(true);
@@ -99,6 +125,17 @@ $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('result').textContent);message('已复制')}
   catch{message('请选中译文后复制。',true)}
 };
+$('clearOutput').onclick=async()=>{
+  $('output').hidden=true;$('result').textContent='';message();
+  currentJob=null;
+  if(!tab?.incognito)await call('popupTaskClear').catch(()=>{});
+};
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area!=='session'||!changes.popupJob||tab?.incognito)return;
+  const next=changes.popupJob.newValue;
+  if(!next)return;
+  if(view===next.view||currentJob?.jobId===next.jobId)applyPopupJob(next);
+});
 run(async()=>{
   [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   id=tab.id;config=await call('status',{id});
@@ -116,4 +153,8 @@ run(async()=>{
   pick(config.s?.mode||(book?'read':config.mode));changeView(book&&!config.s?'screen':'page');
   if(config.s)$('hint').textContent=(config.s.paused?'已暂停 · ':'')+'已发送 '+config.s.used+' 字符';
   if(config.armed&&!tab.incognito)$('hint').textContent='下次强制重译 · 跳过缓存';
+  if(!tab.incognito){
+    const job=await call('popupTaskGet').catch(()=>null);
+    if(job&&(!config.s||job.status==='pending'))applyPopupJob(job,true);
+  }
 });

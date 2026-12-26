@@ -7,7 +7,8 @@ async function redraw(){
   refreshing=true;
   try{
     const [info,list]=await Promise.all([call('cacheInfo'),call('sessions')]);
-    $('entryCount').textContent=info.count.toLocaleString()+' 条译文';
+    const cap=info.maxEntries?' / '+info.maxEntries.toLocaleString():'';
+    $('entryCount').textContent=info.count.toLocaleString()+cap+' 条译文';
     $('cacheEnabled').checked=info.enabled;
     $('forceNext').checked=info.force;
     $('forceNext').disabled=!info.enabled;

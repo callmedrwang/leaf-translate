@@ -104,7 +104,7 @@ function collect(a){
   }
   walk(document.body,document.body,0);
   const range=document.createRange();
-  return result.filter(g=>{
+  const items=result.filter(g=>{
     g.text=g.raw.replace(/[\uD800-\uDFFF]/gu,'\uFFFD').replace(/[\x00-\x1f\x7f]/g,' ').trim().replace(/\s+/gu,' ');
     if(!/\p{L}/u.test(g.text))return false;
     const first=g.nodes[0][0],last=g.nodes.at(-1)[0];
@@ -122,25 +122,36 @@ function collect(a){
         }
       }
     }catch{return false}
-    return !read||!a.visibleOnly||g.visible;
-  }).sort((x,y)=>Number(y.visible)-Number(x.visible));
+    return !a.visibleOnly||g.visible;
+  });
   if(!read){
     const attrSelector='[title],[aria-label],input[placeholder],textarea[placeholder],img[alt]';
     for(const el of document.querySelectorAll(attrSelector)){
-      if(el.matches('[data-leaf-ui],script,style,[hidden]'))continue;
+      if(el.matches('[data-leaf-ui],script,style,[hidden]')||el.closest('[data-leaf-ui],[data-leaf-translation],[translate="no"],.notranslate'))continue;
+      const r=el.getBoundingClientRect();
+      const visible=r.width>0&&r.height>0&&r.right>view.x&&r.bottom>view.y&&r.top<view.h&&r.left<view.w;
+      if(a.visibleOnly&&!visible)continue;
+      const saved=a.changedAttributes.get(el);
       for(const attr of ['title','aria-label','placeholder','alt']){
-        const value=el.getAttribute(attr);
-        if(!value||!/\p{L}/u.test(value)||value.length>500)continue;
-        result.push({kind:'attribute',owner:el,attr,text:value,nodes:[],visible:true});
+        const raw=el.getAttribute(attr);
+        if(!raw)continue;
+        const value=raw.replace(/[\uD800-\uDFFF]/gu,'\uFFFD').replace(/[\x00-\x1f\x7f]/g,' ').trim().replace(/\s+/gu,' ');
+        if(!/\p{L}/u.test(value)||value.length>500)continue;
+        if(saved?.[attr]?.value===raw)continue;
+        items.push({kind:'attribute',owner:el,attr,raw,text:value,nodes:[],visible});
       }
     }
   }
-  return result;
+  return items.sort((x,y)=>Number(y.visible)-Number(x.visible));
 }
 function restore(a){
   for(const {span} of a.added.values())span.remove();
   for(const [n,v] of a.changed)if(n.data===v.value)n.data=v.source;
-  for(const [,v] of a.changedAttributes)if(v.owner.isConnected&&v.owner.getAttribute(v.attr)===v.value)v.owner.setAttribute(v.attr,v.source);
+  for(const saved of a.changedAttributes.values()){
+    for(const v of Object.values(saved)){
+      if(v.owner.isConnected&&v.owner.getAttribute(v.attr)===v.value)v.owner.setAttribute(v.attr,v.source);
+    }
+  }
 }
 function end(){
   generation++;
@@ -153,9 +164,11 @@ function end(){
 }
 function insert(a,g,value){
   if(g.kind==='attribute'){
-    if(!g.owner.isConnected||g.owner.getAttribute(g.attr)!==g.text)return;
+    if(!g.owner.isConnected||g.owner.getAttribute(g.attr)!==g.raw)return;
     g.owner.setAttribute(g.attr,value);
-    a.changedAttributes.set(g.owner.tagName+'|'+g.attr+'|'+g.text,{owner:g.owner,attr:g.attr,source:g.text,value});
+    let saved=a.changedAttributes.get(g.owner);
+    if(!saved){saved={};a.changedAttributes.set(g.owner,saved)}
+    saved[g.attr]={owner:g.owner,attr:g.attr,source:g.raw,value};
     a.count++;return;
   }
   if(!g.nodes.every(([node,v])=>node.isConnected&&node.data===v))return;
@@ -184,6 +197,13 @@ function prune(a){
     }
   }
   for(const [n,item] of a.changed)if(!n.isConnected||n.data!==item.value)a.changed.delete(n);
+  for(const [el,saved] of a.changedAttributes){
+    if(!el.isConnected){a.changedAttributes.delete(el);continue}
+    for(const [attr,v] of Object.entries(saved)){
+      if(el.getAttribute(attr)!==v.value)delete saved[attr];
+    }
+    if(!Object.keys(saved).length)a.changedAttributes.delete(el);
+  }
 }
 function splitLong(text,limit=3200){
   const parts=[];
@@ -251,7 +271,7 @@ async function scan(a){
       try{output=await request('batch',{list,token:a.token})}
       catch(e){
         if(active!==a)return;
-        if(read&&e.canSplit&&list.length>1&&!a.single){
+        if(e.canSplit&&list.length>1&&!a.single){
           a.single=true;pending.unshift(...list);continue;
         }
         throw e;

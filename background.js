@@ -2,6 +2,7 @@
 const session=chrome.storage.session, jobs=new Map();
 const slot=id=>'tab'+id;
 const hold=id=>'hold'+id;
+const POPUP_JOB_KEY='popupJob';
 async function state(id){
   const current=await session.get([slot(id),hold(id)]);
   const s=current[slot(id)];
@@ -135,6 +136,35 @@ async function batch(id,m){
   job.tail=work.catch(()=>{});
   return work;
 }
+async function startPopupTask(m,sender){
+  const image=m.kind==='image';
+  if(!image)validate([m.text]);
+  const jobId=crypto.randomUUID();
+  const base={
+    jobId,
+    status:'pending',
+    kind:image?'image':'text',
+    view:image?'screen':'manual',
+    source:image?'':m.text,
+    updatedAt:Date.now()
+  };
+  await session.set({[POPUP_JOB_KEY]:base});
+  standalone(m,sender,image).then(
+    async result=>{
+      const current=(await session.get(POPUP_JOB_KEY))[POPUP_JOB_KEY];
+      if(current?.jobId===jobId){
+        await session.set({[POPUP_JOB_KEY]:{...base,status:'done',result,updatedAt:Date.now()}});
+      }
+    },
+    async e=>{
+      const current=(await session.get(POPUP_JOB_KEY))[POPUP_JOB_KEY];
+      if(current?.jobId===jobId){
+        await session.set({[POPUP_JOB_KEY]:{...base,status:'error',error:e.message,updatedAt:Date.now()}});
+      }
+    }
+  );
+  return base;
+}
 async function handle(m,sender){
   const ui=sender.url?.startsWith(chrome.runtime.getURL(''));
   const id=ui?m.id:sender.tab?.id;
@@ -164,6 +194,9 @@ async function handle(m,sender){
   if(!ui&&sender.frameId===0&&m.op==='crop')return captureRegion(sender.tab,m.rect);
   if(!ui&&sender.frameId===0&&m.op==='readCrop')return standalone(m,sender,true);
   if(!ui)throw Error('此操作仅限扩展设置页。');
+  if(m.op==='popupTaskStart')return startPopupTask(m,sender);
+  if(m.op==='popupTaskGet')return (await session.get(POPUP_JOB_KEY))[POPUP_JOB_KEY]||null;
+  if(m.op==='popupTaskClear')return session.remove(POPUP_JOB_KEY);
   if(m.op==='cacheInfo')return cacheInfo();
   if(m.op==='siteInfo')return siteAllowed(id);
   if(m.op==='siteRule'){
