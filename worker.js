@@ -1,1 +1,1 @@
-importScripts("api.js","capture.js","cache.js","background.js");
+importScripts("background/api.js","background/capture.js","background/cache.js","background/sites.js","background/background.js");

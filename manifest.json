@@ -1,20 +1,21 @@
 {
   "manifest_version": 3,
   "name": "页译 · Leaf Translate",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "minimum_chrome_version": "119",
-  "description": "用自己的大模型 API 翻译网页、选中文字和电子书。支持双语对照、阅读侧栏与截图翻译。",
+  "description": "用自己的大模型 API 翻译网页、选中文字和电子书。支持双语对照、原生侧栏、流式输出与截图翻译。",
   "icons": {
-    "16": "icon16.png",
-    "32": "icon32.png",
-    "48": "icon48.png",
-    "128": "icon128.png"
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
   },
   "permissions": [
     "storage",
     "contextMenus",
     "activeTab",
-    "webNavigation"
+    "webNavigation",
+    "sidePanel"
   ],
   "host_permissions": [
     "https://*/*",
@@ -22,9 +23,12 @@
   ],
   "action": {
     "default_title": "页译",
-    "default_popup": "popup.html"
+    "default_popup": "ui/popup.html"
   },
-  "options_page": "options.html",
+  "side_panel": {
+    "default_path": "ui/sidepanel.html"
+  },
+  "options_page": "ui/options.html",
   "background": {
     "service_worker": "worker.js"
   },
@@ -35,9 +39,9 @@
         "https://*/*"
       ],
       "js": [
-        "panel.js",
-        "region.js",
-        "content.js"
+        "content/panel.js",
+        "content/region.js",
+        "content/content.js"
       ],
       "all_frames": true,
       "match_origin_as_fallback": true,
