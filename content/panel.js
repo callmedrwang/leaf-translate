@@ -19,14 +19,15 @@ function box(id,x,y){
   closeBox(id);
   const host=make('div');
   host.setAttribute('data-leaf-ui','');
-  host.style.cssText='all:initial!important;position:fixed!important;z-index:2147483647!important;display:block!important;width:max-content!important;max-width:98vw!important;line-height:normal!important;color-scheme:light!important;';
+  host.style.cssText='all:initial!important;position:fixed!important;z-index:2147483647!important;display:block!important;width:max-content!important;max-width:98vw!important;line-height:normal!important;color-scheme:light dark!important;';
   const shadow=host.attachShadow({mode:'closed'});
   const style=make('style','',[
     '*{box-sizing:border-box} .card{width:min(356px,95vw);background:#fcfdfb;color:#183b36;border:1px solid #d1e1db;border-radius:16px;box-shadow:0 6px 34px #09271d26;overflow:hidden;font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif;text-align:left;letter-spacing:normal;direction:ltr}',
     '.head,.foot{display:flex;align-items:center;gap:5px;padding:10px 12px}.head{border-bottom:1px solid #e2ebe5}.head b{flex:1;padding-left:4px;font-size:14px}.foot{padding-top:5px}',
     'button{font:500 13px/1.5 system-ui,"Microsoft YaHei",sans-serif;cursor:pointer;color:#125f54;background:#edf4ef;border:none;border-radius:8px;padding:5px 9px}button:hover{background:#d6ece0}.icon{font-size:17px;padding:2px 8px}.flag{background:#106458;color:white;box-shadow:0 2px 12px #0c433345;font-size:16px;font-weight:700}.flag:hover{background:#084b43}',
     '.body{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain;max-height:min(52vh,460px);padding:12px 16px;font-size:16px;user-select:text}.reader{max-height:calc(100vh - 155px);font-size:17px;line-height:1.9}.reader p{margin:0 0 14px}.reader p:last-child{margin:0}',
-    '.slim{width:auto}.slim .head{border:0;padding:6px 9px}.slim b{font-weight:500;font-size:13px}.slim .body,.slim .foot{display:none}.bad{color:#983f2a}.collapsed{width:auto}.collapsed .body,.collapsed .foot{display:none}.collapsed .head{border:none}'
+    '.slim{width:auto}.slim .head{border:0;padding:6px 9px}.slim b{font-weight:500;font-size:13px}.slim .body,.slim .foot{display:none}.bad{color:#983f2a}.collapsed{width:auto}.collapsed .body,.collapsed .foot{display:none}.collapsed .head{border:none}',
+    '@media(prefers-color-scheme:dark){.card{background:#18201d;color:#e5efe9;border-color:#2c3b35;box-shadow:0 8px 34px #0009}.head{border-color:#293731}button{color:#6fd0b8;background:#22302b}button:hover{background:#2b3e37}.flag{background:#1b7d6d;color:#fff}.flag:hover{background:#239481}.bad{color:#f39c86}}'
   ].join(''));
   const card=make('section','card'),head=make('div','head'),label=make('b'),body=make('div','body'),foot=make('div','foot');
   const button=(parent,text,cb,title='')=>{
@@ -95,6 +96,15 @@ function notice(text){
 async function selection(text,x,y){
   closeBox('flag');
   if(!text?.trim())return;
+  if(x==null||y==null){
+    try{
+      const sel=window.getSelection?.();
+      if(sel?.rangeCount){
+        const r=sel.getRangeAt(0).getBoundingClientRect();
+        if(r.width||r.height){x=r.left;y=r.bottom}
+      }
+    }catch{}
+  }
   const p=box('result',x,y);
   p.label.textContent='页译  /  划词翻译';p.body.textContent='正在翻译…';
   dismiss(p,'result');setupButton(p);

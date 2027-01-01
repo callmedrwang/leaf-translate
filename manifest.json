@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "页译 · Leaf Translate",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "minimum_chrome_version": "119",
   "description": "用自己的大模型 API 翻译网页、选中文字和电子书。支持双语对照、原生侧栏、流式输出与截图翻译。",
   "icons": {

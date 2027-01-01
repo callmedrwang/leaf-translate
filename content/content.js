@@ -17,11 +17,17 @@ function render(){
     p.label.classList.toggle('bad',!!err);
     return;
   }
-  const p=panels.get('read');
-  if(!p)return;
   const best=items.filter(v=>v.score).sort((a,b)=>b.score-a.score)[0];
   const failure=best?.error||(!best&&err);
-  const lines=best?.lines?.length?best.lines:failure?[]:[active.paused?'已暂停。继续后会读取当前可见的书页。':best?.busy?'正在翻译当前页…':'暂未找到可见正文。请翻页或滚动试试。图片书页可从扩展菜单使用「截图翻译」。'];
+  const rawLines=best?.lines?.length?best.lines:[];
+  const syncKey=JSON.stringify([rawLines,!!best?.busy,failure||'']);
+  if(active.syncKey!==syncKey){
+    active.syncKey=syncKey;
+    request('readingSync',{token:active.token,report:{score:best?.score||0,lines:rawLines,busy:!!best?.busy,error:failure||''}}).catch(()=>{});
+  }
+  const p=panels.get('read');
+  if(!p)return;
+  const lines=rawLines.length?rawLines:failure?[]:[active.paused?'已暂停。继续后会读取当前可见的书页。':best?.busy?'正在翻译当前页…':'暂未找到可见正文。请翻页或滚动试试。图片书页可从扩展菜单使用「截图翻译」。'];
   const key=JSON.stringify([lines,failure]);
   if(p.key!==key){
     const previous=p.body.scrollTop;
@@ -78,7 +84,9 @@ function collect(a){
     const style=getComputedStyle(el);
     if(style.display==='none'||style.visibility==='hidden'||style.opacity==='0')return;
     const own=!['inline','contents','ruby','ruby-text'].includes(style.display);
+    const interactive=only&&!own&&el.matches('a[href],button,label');
     if(own){block=el;group=null}
+    else if(interactive)group=null;
     if(el.shadowRoot){
       a.observe(el.shadowRoot);
       for(const child of el.shadowRoot.children)walk(child,block,depth+1);
@@ -94,13 +102,13 @@ function collect(a){
         continue;
       }
       if(only&&a.changed.get(n)?.value===n.data)continue;
-      if(only||!group||group.owner!==block||group.raw.length+n.data.length>4000){
+      if(!group||group.owner!==block||group.raw.length+n.data.length>4000){
         group={owner:block,raw:'',nodes:[],visible:false};
         result.push(group);
       }
       group.raw+=n.data;group.nodes.push([n,n.data]);
     }
-    if(own)group=null;
+    if(own||interactive)group=null;
   }
   walk(document.body,document.body,0);
   const range=document.createRange();
@@ -174,9 +182,15 @@ function insert(a,g,value){
   if(!g.nodes.every(([node,v])=>node.isConnected&&node.data===v))return;
   const n=g.nodes[0][0];
   if(a.mode==='only'){
-    const source=n.data;
-    n.data=source.match(/^\s*/u)[0]+value+source.match(/\s*$/u)[0];
-    a.changed.set(n,{source,value:n.data});
+    const lead=g.nodes[0][1].match(/^\s*/u)[0];
+    const trail=g.nodes.at(-1)[1].match(/\s*$/u)[0];
+    n.data=lead+value+trail;
+    a.changed.set(n,{source:g.nodes[0][1],value:n.data});
+    for(let i=1;i<g.nodes.length;i++){
+      const [peer,orig]=g.nodes[i];
+      peer.data='';
+      a.changed.set(peer,{source:orig,value:''});
+    }
   }else{
     a.added.get(n)?.span.remove();
     const span=make('span','',value);
@@ -264,7 +278,8 @@ async function scan(a){
     while(pending.length&&active===a&&!a.paused){
       const list=[pending.shift()];
       let size=list[0].length;
-      while(!a.single&&pending.length&&list.length<(read?4:12)&&size+pending[0].length<(read?1400:3400)){
+      const maxItems=a.batchCap||((read?4:12));
+      while(!a.single&&pending.length&&list.length<maxItems&&size+pending[0].length<(read?1400:3400)){
         size+=pending[0].length;list.push(pending.shift());
       }
       let output;
@@ -272,12 +287,16 @@ async function scan(a){
       catch(e){
         if(active!==a)return;
         if(e.canSplit&&list.length>1&&!a.single){
-          a.single=true;pending.unshift(...list);continue;
+          a.splitCount=(a.splitCount||0)+1;
+          if(a.splitCount>=2||list.length<=2)a.single=true;
+          else a.batchCap=Math.max(2,Math.floor(list.length/2));
+          pending.unshift(...list);continue;
         }
         throw e;
       }
       if(active!==a)return;
       if(!output){a.signature=null;return}
+      if(list.length>1)a.splitCount=0;
       list.forEach((x,i)=>a.cache.set(x,output[i]));
       finish();
       if(read&&a.again&&pending.length){a.signature=null;break}
@@ -293,7 +312,7 @@ function begin(s){
   if(active?.token===s.token)return;
   end();
   const a=active={...s,cache:new Map(),changed:new Map(),changedAttributes:new Map(),added:new Map(),count:0,visibleOnly:!!s.visibleOnly};
-  if(isTop)showMode(a);
+  if(isTop&&!a.nativeSide)showMode(a);
   a.schedule=()=>{
     if(a.timer||a.paused||a.failed||active!==a)return;
     a.timer=setTimeout(()=>{a.timer=null;scan(a)},220);

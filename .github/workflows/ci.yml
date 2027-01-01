@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*', '[0-9]*.[0-9]*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check all scripts
+        run: |
+          for f in worker.js background/*.js content/*.js ui/*.js tests/*.js; do
+            node --check "$f"
+          done
+      - name: Run unit and manifest integrity tests
+        run: node tests/run-tests.js
+
+  package-release:
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build release zip and upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          STAGE="LeafTranslate"
+          ZIP_NAME="LeafTranslate-${TAG#v}.zip"
+          mkdir -p "/tmp/${STAGE}"
+          cp -r manifest.json worker.js LICENSE README.md background content ui icons "/tmp/${STAGE}/"
+          (cd /tmp && zip -rq "${GITHUB_WORKSPACE}/${ZIP_NAME}" "${STAGE}")
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ZIP_NAME}" --clobber
+          else
+            gh release create "${TAG}" "${ZIP_NAME}" --title "LeafTranslate-${TAG#v}" --generate-notes
+          fi

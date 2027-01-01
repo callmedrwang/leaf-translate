@@ -1,8 +1,8 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>页译 · 设置</title><link rel="stylesheet" href="ui.css"></head>
 <body class="opts">
-<header><img src="icon48.png" width="39" height="39" alt=""><div><strong>页译</strong><small>LEAF TRANSLATE</small></div><span class="right">扩展设置 · 1.3.0</span></header>
+<header><img src="../icons/icon48.png" width="39" height="39" alt=""><div><strong>页译</strong><small>LEAF TRANSLATE</small></div><span class="right">扩展设置 · 1.4.1</span></header>
 <main>
-<nav><button id="modelTab" class="chosen">模型与语言</button><button id="cacheTab">缓存与暂停</button></nav>
+<nav><button id="modelTab" class="chosen">模型与语言</button><button id="cacheTab">缓存与暂停</button><button id="sitesTab">站点与隐私</button></nav>
 <div id="readingPanel" hidden>
 <h1>按你的节奏阅读</h1>
 <p>本页操作即时保存，无需再点「保存设置」。</p>
@@ -24,6 +24,26 @@
 <p>下一次新启动的网页翻译或手动翻译将跳过旧缓存，使用新译文覆盖匹配记录。网页翻译将持续重译到停止为止，产生 API 费用。浏览器退出后未使用的选项自动取消。</p>
 </section>
 <div id="readingMsg" role="status" hidden></div>
+</div>
+<div id="sitesPanel" hidden>
+<h1>站点规则与敏感保护</h1>
+<p>集中管理已暂停或手动允许的网站规则。本页操作即时保存。</p>
+<section>
+<h2>敏感网站保护</h2>
+<label class="check"><input type="checkbox" id="protectSensitive">默认拦截常见敏感网站（网银、支付、密码管理器及账号登录页）</label>
+<p>开启后，即使没有手动添加规则，扩展也会阻止在这些域名上发起网页翻译请求。如确需翻译，可在下方添加「手动允许」规则或在弹窗中点击「开启本站」。</p>
+<p id="sensitiveSummary"></p>
+</section>
+<section>
+<h2>自定义站点规则</h2>
+<div class="site-add-row">
+  <label>网站域名或 URL<input id="siteInput" placeholder="例如 example.com 或 https://bank.example.com" autocomplete="off"></label>
+  <label>规则<select id="siteAction"><option value="deny">暂停翻译</option><option value="allow">强制允许</option></select></label>
+  <button id="siteAdd" class="primary" type="button">添加规则</button>
+</div>
+<div id="siteRulesList"></div>
+</section>
+<div id="sitesMsg" role="status" hidden></div>
 </div>
 <div id="modelPanel">
 <h1>连接你的翻译模型</h1>
@@ -50,11 +70,13 @@
 <label class="check"><input id="select" type="checkbox">选中文字后显示翻译按钮</label>
 <label class="check"><input id="visibleOnly" type="checkbox">普通网页只翻译当前可见区域</label>
 <p>开启后，网页翻译会只处理屏幕中可见的正文和属性文字。滚动后再翻译新的区域，适合长文档和技术文档。</p>
+<label class="check"><input id="stream" type="checkbox">启用流式输出（文本直译与截图翻译实时显示）</label>
+<p>若接口不支持 SSE 流式响应，扩展会自动回退为普通 JSON 读取，也可以手动关闭此选项。</p>
 <label class="check"><input id="single" type="checkbox">逐段请求，适用于无法按数组返回的模型</label>
 <p>逐段请求可能增加费用。每次网页翻译最多发送约 8 万字符或 150 次请求。网页译文会插入原页面，所在网站可能读取。保存或清除配置会停止所有标签页中的网页翻译。</p>
 </section>
 <div class="bar"><button type="button" id="clear">清除配置</button><span id="msg" role="status"></span><button class="primary right" type="submit">保存设置</button></div>
 </form>
-<section class="tips"><h2>阅读电子书</h2><p>在 Z-Library 中打开书籍，点击扩展并选择「阅读侧栏」。翻页后稍等片刻，译文会自动更新。无法读取的图片书页可以用「截图翻译」。</p>
+<section class="tips"><h2>阅读电子书</h2><p>在 Z-Library 中打开书籍，点击扩展并选择「阅读侧栏」或顶部「侧栏」打开浏览器原生侧栏。翻页后稍等片刻，译文会自动更新。无法读取的图片书页可以用「截图翻译」。</p>
 <p>Alt + Shift + T　网页翻译 / 恢复原文<br>Alt + Shift + R　打开 / 关闭阅读侧栏<br>Alt + Shift + X　翻译选中文字</p></section>
-</div></main><script src="ui.js"></script><script src="options.js"></script><script src="reading.js"></script></body></html>
+</div></main><script src="ui.js"></script><script src="options.js"></script><script src="reading.js"></script><script src="sites.js"></script></body></html>

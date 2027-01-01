@@ -2,7 +2,9 @@
 const session=chrome.storage.session, jobs=new Map();
 const slot=id=>'tab'+id;
 const hold=id=>'hold'+id;
+const readSlot=id=>'read'+id;
 const POPUP_JOB_KEY='popupJob';
+let popupController=null;
 async function state(id){
   const current=await session.get([slot(id),hold(id)]);
   const s=current[slot(id)];
@@ -12,13 +14,10 @@ async function state(id){
 async function siteOf(id){
   try{return new URL((await chrome.tabs.get(id)).url||'').hostname.toLowerCase()}catch{return ''}
 }
-async function siteRules(){
-  const {siteRules}=await chrome.storage.local.get('siteRules');
-  return siteRules||{};
-}
 async function siteAllowed(id){
-  const host=await siteOf(id), rules=await siteRules();
-  return {host,allowed:rules[host]!==false};
+  const host=await siteOf(id);
+  const {rules,protectSensitive}=await sitePrefs();
+  return evaluateSite(host,rules,protectSensitive);
 }
 async function pauseTab(id,token,paused){
   const s=await state(id);
@@ -26,6 +25,8 @@ async function pauseTab(id,token,paused){
   if(paused)await session.set({[hold(id)]:token});
   else await session.remove(hold(id));
   await tell(id,{op:'paused',token,paused}).catch(()=>{});
+  const r=(await session.get(readSlot(id)))[readSlot(id)];
+  if(r&&r.token===token)await session.set({[readSlot(id)]:{...r,paused,updatedAt:Date.now()}});
   return paused;
 }
 const tell=(id,message,frameId)=>chrome.tabs.sendMessage(id,message,frameId===undefined?{}:{frameId});
@@ -36,7 +37,7 @@ function cancel(id){
 }
 async function forget(id){
   cancel(id);
-  await session.remove([slot(id),hold(id)]);
+  await session.remove([slot(id),hold(id),readSlot(id)]);
 }
 chrome.tabs.onRemoved.addListener(forget);
 chrome.webNavigation.onCommitted.addListener(e=>{if(e.frameId===0)forget(e.tabId)});
@@ -58,19 +59,23 @@ async function stopAll(){
   await Promise.all(Object.keys(states).filter(k=>/^tab\d+$/.test(k)).map(k=>stop(Number(k.slice(3)))));
 }
 const noPage='无法连接网页，请刷新后重试。浏览器内部页面和部分 PDF 可使用手动翻译。';
-async function start(id,mode,refresh=false){
+async function start(id,mode,refresh=false,nativeSide=false){
   const c=await settings();
   endpoint(c);
   const site=await siteAllowed(id);
-  if(!site.allowed)throw Error('本站已暂停翻译。请在插件弹窗的「本站设置」中重新开启。');
+  if(!site.allowed){
+    throw Error(site.reason==='sensitive'
+      ?'当前网站触发了敏感网站保护（网银 / 密码管理器 / 支付等）。如确需翻译，请在弹窗「本站设置」或设置页「站点与隐私」中手动允许。'
+      :'本站已暂停翻译。请在插件弹窗的「本站设置」或设置页「站点与隐私」中重新开启。');
+  }
   if(!['read','dual','only'].includes(mode))throw Error('请选择翻译模式。');
   try{await tell(id,{op:'ping'},0)}catch{throw Error(noPage)}
   const prefs=await cachePrefs();
   const enabled=prefs.enabled&&!(await chrome.tabs.get(id)).incognito;
   const force=enabled&&(await reserveForce('take')||refresh);
   cancel(id);
-  const s={mode,token:crypto.randomUUID(),lang:c.lang,single:!!c.single,used:0,calls:0,paused:false,pace:prefs.pace,enabled,force,site:site.host,visibleOnly:!!c.visibleOnly};
-  await session.set({[slot(id)]:s});
+  const s={mode,nativeSide:!!nativeSide,token:crypto.randomUUID(),lang:c.lang,single:!!c.single,used:0,calls:0,paused:false,pace:prefs.pace,enabled,force,site:site.host,visibleOnly:!!c.visibleOnly};
+  await session.set({[slot(id)]:s,[readSlot(id)]:{token:s.token,mode,lang:s.lang,paused:false,lines:[],busy:true,error:'',score:0,updatedAt:Date.now()}});
   try{await tell(id,{op:'start',s})}catch{await forget(id);throw Error(noPage)}
   return s;
 }
@@ -139,6 +144,8 @@ async function batch(id,m){
 async function startPopupTask(m,sender){
   const image=m.kind==='image';
   if(!image)validate([m.text]);
+  popupController?.abort();
+  const ctl=popupController=new AbortController();
   const jobId=crypto.randomUUID();
   const base={
     jobId,
@@ -146,17 +153,34 @@ async function startPopupTask(m,sender){
     kind:image?'image':'text',
     view:image?'screen':'manual',
     source:image?'':m.text,
+    result:'',
     updatedAt:Date.now()
   };
   await session.set({[POPUP_JOB_KEY]:base});
-  standalone(m,sender,image).then(
+  let lastPush=0, chain=Promise.resolve();
+  const onDelta=partial=>{
+    const now=Date.now();
+    if(now-lastPush<80)return;
+    lastPush=now;
+    chain=chain.then(async()=>{
+      const current=(await session.get(POPUP_JOB_KEY))[POPUP_JOB_KEY];
+      if(current?.jobId===jobId&&current.status==='pending'){
+        await session.set({[POPUP_JOB_KEY]:{...base,result:partial,updatedAt:now}});
+      }
+    }).catch(()=>{});
+  };
+  standalone(m,sender,image,onDelta,ctl.signal).then(
     async result=>{
+      await chain;
+      if(popupController===ctl)popupController=null;
       const current=(await session.get(POPUP_JOB_KEY))[POPUP_JOB_KEY];
       if(current?.jobId===jobId){
         await session.set({[POPUP_JOB_KEY]:{...base,status:'done',result,updatedAt:Date.now()}});
       }
     },
     async e=>{
+      await chain;
+      if(popupController===ctl)popupController=null;
       const current=(await session.get(POPUP_JOB_KEY))[POPUP_JOB_KEY];
       if(current?.jobId===jobId){
         await session.set({[POPUP_JOB_KEY]:{...base,status:'error',error:e.message,updatedAt:Date.now()}});
@@ -164,6 +188,22 @@ async function startPopupTask(m,sender){
     }
   );
   return base;
+}
+async function saveReadingReport(id,s,report){
+  if(s.mode!=='read')return;
+  const prev=(await session.get(readSlot(id)))[readSlot(id)];
+  if(!report.aggregated&&prev?.token===s.token&&prev.score>(report.score||0)&&!report.error&&!(report.lines?.length))return;
+  await session.set({[readSlot(id)]:{
+    token:s.token,
+    mode:s.mode,
+    lang:s.lang,
+    paused:!!s.paused,
+    score:report.score||0,
+    lines:Array.isArray(report.lines)?report.lines.slice(0,200):[],
+    busy:!!report.busy,
+    error:report.error||'',
+    updatedAt:Date.now()
+  }});
 }
 async function handle(m,sender){
   const ui=sender.url?.startsWith(chrome.runtime.getURL(''));
@@ -176,7 +216,7 @@ async function handle(m,sender){
   }
   if(m.op==='stop')return stop(id);
   if(m.op==='pause'&&(ui||sender.frameId===0))return pauseTab(id,m.token,!!m.paused);
-  if(m.op==='retry'&&sender.frameId===0){
+  if(m.op==='retry'&&(ui||sender.frameId===0)){
     const s=await state(id);
     if(s?.mode==='read'&&s.token===m.token)return tell(id,{op:'retry',token:s.token});
     throw Error('请重新打开阅读侧栏。');
@@ -184,7 +224,15 @@ async function handle(m,sender){
   if(m.op==='batch')return batch(id,m);
   if(m.op==='relay'&&!ui){
     const s=await state(id);
-    if(s&&s.token===m.token)return topSend(id,{op:'report',frame:sender.frameId,...m.report,token:m.token});
+    if(s&&s.token===m.token){
+      await saveReadingReport(id,s,m.report||{});
+      return topSend(id,{op:'report',frame:sender.frameId,...m.report,token:m.token});
+    }
+    return;
+  }
+  if(m.op==='readingSync'&&!ui&&sender.frameId===0){
+    const s=await state(id);
+    if(s&&s.token===m.token)await saveReadingReport(id,s,{...(m.report||{}),aggregated:true});
     return;
   }
   if(m.op==='text'){
@@ -196,15 +244,47 @@ async function handle(m,sender){
   if(!ui)throw Error('此操作仅限扩展设置页。');
   if(m.op==='popupTaskStart')return startPopupTask(m,sender);
   if(m.op==='popupTaskGet')return (await session.get(POPUP_JOB_KEY))[POPUP_JOB_KEY]||null;
-  if(m.op==='popupTaskClear')return session.remove(POPUP_JOB_KEY);
+  if(m.op==='popupTaskClear'){
+    popupController?.abort();
+    popupController=null;
+    return session.remove(POPUP_JOB_KEY);
+  }
+  if(m.op==='readingState')return (await session.get(readSlot(id)))[readSlot(id)]||null;
   if(m.op==='cacheInfo')return cacheInfo();
   if(m.op==='siteInfo')return siteAllowed(id);
   if(m.op==='siteRule'){
     const host=await siteOf(id);if(!host)throw Error('当前页面没有可识别的网站域名。');
-    const rules=await siteRules();rules[host]=!!m.allowed;
+    const {rules,protectSensitive}=await sitePrefs();
+    rules[host]=!!m.allowed;
     await chrome.storage.local.set({siteRules:rules});
     if(!m.allowed)await stop(id);
-    return {host,allowed:!!m.allowed};
+    return evaluateSite(host,rules,protectSensitive);
+  }
+  if(m.op==='siteRulesInfo'){
+    const {rules,protectSensitive}=await sitePrefs();
+    return {rules,protectSensitive,defaults:DEFAULT_SENSITIVE_DOMAINS};
+  }
+  if(m.op==='siteRuleSet'){
+    const host=normalizeHost(m.host);
+    if(!host)throw Error('请输入有效的域名，例如 example.com。');
+    const {rules,protectSensitive}=await sitePrefs();
+    rules[host]=!!m.allowed;
+    await chrome.storage.local.set({siteRules:rules});
+    return {rules,protectSensitive,defaults:DEFAULT_SENSITIVE_DOMAINS};
+  }
+  if(m.op==='siteRuleRemove'){
+    const host=normalizeHost(m.host);
+    const {rules,protectSensitive}=await sitePrefs();
+    delete rules[host];
+    await chrome.storage.local.set({siteRules:rules});
+    return {rules,protectSensitive,defaults:DEFAULT_SENSITIVE_DOMAINS};
+  }
+  if(m.op==='sensitiveToggle'){
+    await locked;
+    const {rules}=await sitePrefs();
+    const protectSensitive=!!m.enabled;
+    await chrome.storage.local.set({privacy:{protectSensitive}});
+    return {rules,protectSensitive,defaults:DEFAULT_SENSITIVE_DOMAINS};
   }
   if(m.op==='reading'){
     await locked;
@@ -277,7 +357,7 @@ async function handle(m,sender){
     await chrome.storage.local.set({config:{...c,lang:m.lang}});
     return;
   }
-  if(m.op==='start')return start(id,m.mode);
+  if(m.op==='start')return start(id,m.mode,false,!!m.nativeSide);
   if(m.op==='image')return standalone(m,sender,true);
   throw Error('未知请求。');
 }

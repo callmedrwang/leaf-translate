@@ -19,20 +19,34 @@ function changeView(v,keepOutput=false){
 function previewOff(){
   $('preview').removeAttribute('src');$('preview').hidden=true;$('send').hidden=true;
 }
+function renderSiteBox(info){
+  siteInfo=info;
+  $('siteHost').textContent=info.host||'当前网站';
+  $('siteState').textContent=info.label||(info.allowed?'允许翻译和发送网页内容':'本站已暂停翻译请求');
+  $('siteToggle').textContent=info.allowed?'暂停本站':'开启本站';
+  $('siteBox').classList.toggle('sensitive',!info.allowed&&info.reason==='sensitive');
+}
 function applyPopupJob(job,switchView=false){
   currentJob=job||null;
   if(!job)return;
   if(switchView&&['manual','screen'].includes(job.view))changeView(job.view,true);
   if(job.kind==='text'&&job.source&&!$('source').value)$('source').value=job.source;
   if(job.status==='pending'){
-    $('output').hidden=true;
-    message('正在后台翻译，关闭弹窗也不会中断…');
+    $('clearOutput').textContent='取消翻译';
+    $('copy').hidden=true;
+    $('result').textContent=job.result||'正在等待模型响应…';
+    $('output').hidden=false;
+    message(job.result?'正在流式输出，关闭弹窗也不会中断…':'正在后台翻译，关闭弹窗也不会中断…');
   }else if(job.status==='done'){
+    $('clearOutput').textContent='清除结果';
+    $('copy').hidden=false;
     message();
     $('result').textContent=job.result||'';
     $('output').hidden=false;
     $('output').scrollIntoView({block:'nearest'});
   }else if(job.status==='error'){
+    $('clearOutput').textContent='清除结果';
+    $('copy').hidden=false;
     $('output').hidden=true;
     message(job.error||'翻译失败，请重试。',true);
   }
@@ -48,12 +62,16 @@ async function run(fn){
   finally{busy=false;buttons.forEach(b=>b.disabled=false)}
 }
 $('options').onclick=$('configure').onclick=()=>chrome.runtime.openOptionsPage();
+$('openSide').onclick=async()=>{
+  try{
+    if(!chrome.sidePanel?.open)throw Error('当前浏览器版本暂不支持原生侧栏，请升级 Chrome 或 Edge。');
+    await chrome.sidePanel.open({windowId:tab.windowId});
+    window.close();
+  }catch(e){message(e.message,true)}
+};
 let siteInfo;
 $('siteToggle').onclick=()=>run(async()=>{
-  siteInfo=await call('siteRule',{id,allowed:!siteInfo.allowed});
-  $('siteHost').textContent=siteInfo.host||'当前网站';
-  $('siteState').textContent=siteInfo.allowed?'允许翻译和发送网页内容':'本站已暂停翻译请求';
-  $('siteToggle').textContent=siteInfo.allowed?'暂停本站':'开启本站';
+  renderSiteBox(await call('siteRule',{id,allowed:!siteInfo.allowed}));
 });
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>pick(b.dataset.mode);
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>changeView(b.dataset.view);
@@ -139,10 +157,7 @@ chrome.storage.onChanged.addListener((changes,area)=>{
 run(async()=>{
   [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   id=tab.id;config=await call('status',{id});
-  siteInfo=await call('siteInfo',{id});
-  $('siteHost').textContent=siteInfo.host||'当前网站';
-  $('siteState').textContent=siteInfo.allowed?'允许翻译和发送网页内容':'本站已暂停翻译请求';
-  $('siteToggle').textContent=siteInfo.allowed?'暂停本站':'开启本站';
+  renderSiteBox(await call('siteInfo',{id}));
   $('welcome').hidden=config.ready;
   $('lang').value=config.lang;
   $('stop').hidden=!config.s;

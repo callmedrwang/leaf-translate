@@ -137,7 +137,7 @@ async function cacheClearSite(site){
     return actions;
   });
 }
-async function standalone(m,sender,image=false){
+async function standalone(m,sender,image=false,onDelta,signal){
   const c=await settings();
   endpoint(c);
   const enabled=(await cachePrefs()).enabled&&!sender.tab?.incognito&&!sender.incognito&&!m.privateWindow;
@@ -146,6 +146,6 @@ async function standalone(m,sender,image=false){
   const sourceUrl=sender.tab?.url||(m.id?await chrome.tabs.get(m.id).then(t=>t.url).catch(()=> ''):'');
   const site=sourceUrl?new URL(sourceUrl).hostname:'';
   const [out]=await cachedValues(c,[item],{enabled,force,image,site},async parts=>
-    image?[await picture(c,parts[0])]:translate(c,parts));
+    image?[await picture(c,parts[0],signal,onDelta)]:translate(c,parts,signal,onDelta));
   return out;
 }

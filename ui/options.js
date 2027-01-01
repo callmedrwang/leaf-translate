@@ -1,11 +1,11 @@
 'use strict';
 const presets={
   openai:['https://api.openai.com/v1','gpt-4o-mini'],
-  deepseek:['https://api.deepseek.com','deepseek-flash'],
+  deepseek:['https://api.deepseek.com','deepseek-chat'],
   qwen:['https://dashscope.aliyuncs.com/compatible-mode/v1','qwen-plus'],
   local:['http://127.0.0.1:11434/v1','']
 };
-const fields=['url','key','model','vision','lang','mode','style','select','single','visibleOnly'];
+const fields=['url','key','model','vision','lang','mode','style','select','single','visibleOnly','stream'];
 function read(){
   return Object.fromEntries(fields.map(k=>[k,$(k).type==='checkbox'?$(k).checked:$(k).value.trim()]));
 }
