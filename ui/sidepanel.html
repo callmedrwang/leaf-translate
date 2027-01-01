@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>页译 · 原生侧栏</title><link rel="stylesheet" href="ui.css"></head>
+<body class="side">
+<header><img src="../icons/icon48.png" width="31" height="31" alt=""><div><strong>页译</strong><small>SIDE PANEL</small></div><button id="options" class="light right">设置</button></header>
+<main>
+<section id="siteBox" class="sitebox"><div><strong id="siteHost">当前网站</strong><small id="siteState">正在读取网站设置…</small></div><button id="siteToggle" class="light">本站设置</button></section>
+<section class="lang"><span>自动检测</span><span class="arrow">→</span><select id="lang" aria-label="目标语言"></select></section>
+<nav><button data-view="read" class="chosen">阅读侧栏</button><button data-view="manual">文本</button><button data-view="screen">截图翻译</button></nav>
+<div id="read">
+<div class="side-toolbar">
+  <button id="startRead" class="light">开启阅读</button>
+  <button id="pauseRead" class="light" hidden>暂停</button>
+  <button id="stopRead" class="light" hidden>停止</button>
+  <button id="retryRead" class="light" hidden>重试</button>
+  <button id="fontDown" class="light" title="缩小字号">A−</button>
+  <button id="fontUp" class="light" title="放大字号">A+</button>
+  <button id="copyRead" class="light">复制</button>
+</div>
+<div id="readerBox" class="side-reader"><p class="muted">点击「开启阅读」，译文会跟随当前标签页的翻页和滚动实时显示在这里。</p></div>
+</div>
+<div id="manual" hidden>
+<textarea id="source" rows="6" placeholder="粘贴要翻译的文字…" maxlength="8500"></textarea>
+<button class="primary" id="translate">翻译文本</button>
+</div>
+<div id="screen" hidden>
+<p>预览当前标签页的可见区域，或按 Ctrl + V 粘贴已截取的图片。确认发送后，识图模型会收到预览中的整张图。</p>
+<img alt="当前页截图预览" id="preview" hidden>
+<button id="capture" class="light full">预览当前页</button>
+<button id="send" class="primary" hidden>发送截图并翻译</button>
+</div>
+<p id="msg" role="status" hidden></p>
+<section id="output" hidden><div id="result"></div><div class="row"><button id="copy" class="light full">复制译文</button><button id="clearOutput" class="light full">清除结果</button></div></section>
+</main>
+<footer><span class="dot"></span><span id="model"></span><span class="right" id="hint">原生侧栏 · 实时同步</span></footer>
+<script src="ui.js"></script><script src="sidepanel.js"></script></body></html>

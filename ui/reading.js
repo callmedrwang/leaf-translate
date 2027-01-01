@@ -56,13 +56,19 @@ async function action(el,cb){
   catch(e){reportReading(e.message,true)}
   finally{el.disabled=false;await redraw()}
 }
-function tab(reading){
-  $('readingPanel').hidden=!reading;$('modelPanel').hidden=reading;
-  $('cacheTab').classList.toggle('chosen',reading);$('modelTab').classList.toggle('chosen',!reading);
-  if(reading)redraw();
+function switchOptionsTab(name){
+  $('modelPanel').hidden=name!=='model';
+  $('readingPanel').hidden=name!=='reading';
+  $('sitesPanel').hidden=name!=='sites';
+  $('modelTab').classList.toggle('chosen',name==='model');
+  $('cacheTab').classList.toggle('chosen',name==='reading');
+  $('sitesTab').classList.toggle('chosen',name==='sites');
+  if(name==='reading')redraw();
+  if(name==='sites'&&window.redrawSites)window.redrawSites();
 }
-$('cacheTab').onclick=()=>tab(true);
-$('modelTab').onclick=()=>tab(false);
+$('cacheTab').onclick=()=>switchOptionsTab('reading');
+$('modelTab').onclick=()=>switchOptionsTab('model');
+$('sitesTab').onclick=()=>switchOptionsTab('sites');
 for(const k of ['pace','cacheEnabled'])$(k).onchange=()=>action($(k),async()=>{
   await call('reading',{enabled:$('cacheEnabled').checked,pace:Number($('pace').value)});
   return '已保存，下次启动翻译时生效。';
