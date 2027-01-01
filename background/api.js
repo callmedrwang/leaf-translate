@@ -16,7 +16,7 @@ function endpoint(c){
   if(c.key&&(/[^\x21-\x7e]/.test(c.key)||/^['"]|['"]$/.test(c.key)))throw Error('密钥中含有空格、引号或特殊字符。请只粘贴原始密钥，无需 Bearer 前缀。');
   if(!c.model) throw Error('请填写模型名。');
   u.pathname=u.pathname.replace(/\/+$/,'');
-  if(!u.pathname&&/^(api\.openai\.com|api\.groq\.com|api\.mistral\.ai|api\.together\.xyz|api\.siliconflow\.cn)$/i.test(u.hostname))u.pathname='/v1';
+  if((u.pathname==='/'||!u.pathname)&&/^(api\.openai\.com|api\.groq\.com|api\.mistral\.ai|api\.together\.xyz|api\.siliconflow\.cn)$/i.test(u.hostname))u.pathname='/v1';
   if(!u.pathname.endsWith('/chat/completions'))u.pathname=(u.pathname==='/'?'':u.pathname)+'/chat/completions';
   return u.href;
 }

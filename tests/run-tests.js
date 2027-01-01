@@ -107,9 +107,9 @@ function makeSSEStream(chunks) {
 
   await test('parseTranslatedBatch handles brackets inside strings, code fences, and object fallback', async () => {
     const out1 = apiCtx.parseTranslatedBatch('```json\n["译文 [1]", "译文 [2]"]\n```\nNote: ref [3]', 2);
-    assert.deepEqual(out1, ['译文 [1]', '译文 [2]']);
+    assert.deepEqual([...out1], ['译文 [1]', '译文 [2]']);
     const out2 = apiCtx.parseTranslatedBatch('{"0": "第一段", "1": "第二段"}', 2);
-    assert.deepEqual(out2, ['第一段', '第二段']);
+    assert.deepEqual([...out2], ['第一段', '第二段']);
   });
 
   await test('responseError redacts secrets and marks canSplit for 413', async () => {
