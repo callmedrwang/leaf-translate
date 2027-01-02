@@ -30,7 +30,7 @@ async function responseError(r,c,vision=false){
   const redact=value=>{
     let s=typeof value==='string'?value:'';
     if(c.key)s=s.replaceAll(c.key,'[已隐藏]');
-    return s.replace(/(?:sk-|Bearer\s+)[^\s"',]+/gi,'[已隐藏]').replace(/\S{90,}/g,'…').replace(/[^@-^_\u202a-\u202e\u2066-\u2069]+/g,' ').trim().slice(0,210);
+    return s.replace(/(?:sk-|Bearer\s+)[^\s"',]+/gi,'[已隐藏]').replace(/\S{90,}/g,'…').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]+/g,' ').trim().slice(0,210);
   };
   const msg=redact(typeof e==='string'?e:e.message);
   const code=redact(e.code||e.type);
