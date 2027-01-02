@@ -105,6 +105,36 @@ function makeSSEStream(chunks) {
     assert.throws(() => apiCtx.endpoint({ url: 'https://api.openai.com/v1', key: '"sk-test"', model: 'm' }));
   });
 
+  await test('Leaf Suite v1 config export and cross-extension import work cleanly', async () => {
+    const exportedNoKey = apiCtx.buildLeafSuiteExport(
+      { url: 'https://api.deepseek.com', key: 'sk-secret', model: 'deepseek-chat', vision: 'gpt-4o-mini', lang: '简体中文', mode: 'read' },
+      false
+    );
+    assert.equal(exportedNoKey.schema, 'leaf-suite/v1');
+    assert.equal(exportedNoKey.api.apiKey, '');
+    assert.equal(exportedNoKey.api.visionModel, 'gpt-4o-mini');
+    assert.equal(exportedNoKey.translate.mode, 'read');
+
+    const exportedWithKey = apiCtx.buildLeafSuiteExport({ url: 'https://api.openai.com/v1', key: 'sk-keep123', model: 'gpt-4o-mini' }, true);
+    assert.equal(exportedWithKey.api.apiKey, 'sk-keep123');
+
+    const fromQuiz = apiCtx.parseLeafSuiteImport(JSON.stringify({
+      schema: 'leaf-suite/v1',
+      source: 'leaf-quiz',
+      api: { baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-q1', model: 'deepseek-chat', visionModel: 'qwen-vl-max', streamMode: false }
+    }));
+    assert.equal(fromQuiz.url, 'https://api.deepseek.com/v1');
+    assert.equal(fromQuiz.key, 'sk-q1');
+    assert.equal(fromQuiz.vision, 'qwen-vl-max');
+    assert.equal(fromQuiz.stream, false);
+
+    const fromReadRaw = apiCtx.parseLeafSuiteImport({ apiBase: 'https://api.deepseek.com', apiKey: 'sk-r1', model: 'deepseek-chat' });
+    assert.equal(fromReadRaw.url, 'https://api.deepseek.com');
+    assert.equal(fromReadRaw.key, 'sk-r1');
+
+    assert.throws(() => apiCtx.parseLeafSuiteImport({ schema: 'leaf-suite/v1', api: { baseUrl: 'http://example.com/v1' } }));
+  });
+
   await test('parseTranslatedBatch handles brackets inside strings, code fences, and object fallback', async () => {
     const out1 = apiCtx.parseTranslatedBatch('```json\n["译文 [1]", "译文 [2]"]\n```\nNote: ref [3]', 2);
     assert.deepEqual([...out1], ['译文 [1]', '译文 [2]']);

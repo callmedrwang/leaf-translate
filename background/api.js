@@ -30,7 +30,7 @@ async function responseError(r,c,vision=false){
   const redact=value=>{
     let s=typeof value==='string'?value:'';
     if(c.key)s=s.replaceAll(c.key,'[已隐藏]');
-    return s.replace(/(?:sk-|Bearer\s+)[^\s"',]+/gi,'[已隐藏]').replace(/\S{90,}/g,'…').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]+/g,' ').trim().slice(0,210);
+    return s.replace(/(?:sk-|Bearer\s+)[^\s"',]+/gi,'[已隐藏]').replace(/\S{90,}/g,'…').replace(/[^@-^_\u202a-\u202e\u2066-\u2069]+/g,' ').trim().slice(0,210);
   };
   const msg=redact(typeof e==='string'?e:e.message);
   const code=redact(e.code||e.type);
@@ -187,4 +187,72 @@ async function picture(c,image,signal,onDelta){
   return complete(c,promptFor(c)+' Read the visible book text, including headings and captions. For multi-column pages read each column top to bottom in natural reading order. Do not interleave lines from adjacent columns. Ignore browser controls. Mark unreadable parts with […]. Return only the translation. Never guess missing text or describe illustrations.',[
     {type:'text',text:'Translate the page in this image.'},{type:'image_url',image_url:{url:image}}
   ],true,signal,onDelta);
+}
+const LEAF_SUITE_SCHEMA='leaf-suite/v1';
+function buildLeafSuiteExport(c,includeKey=false){
+  const s={...defaults,...(c||{})};
+  return {
+    schema:LEAF_SUITE_SCHEMA,
+    source:'leaf-translate',
+    version:'1.4.2',
+    exportedAt:new Date().toISOString(),
+    api:{
+      baseUrl:s.url,
+      apiKey:includeKey?s.key:'',
+      model:s.model,
+      visionModel:s.vision,
+      streamMode:s.stream!==false
+    },
+    translate:{
+      lang:s.lang,
+      mode:s.mode,
+      style:s.style,
+      select:!!s.select,
+      single:!!s.single,
+      visibleOnly:!!s.visibleOnly
+    }
+  };
+}
+function parseLeafSuiteImport(rawInput){
+  let obj;
+  try{obj=typeof rawInput==='string'?JSON.parse(rawInput):rawInput}catch{throw Error('配置文件不是合法的 JSON 格式。')}
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('配置文件不是有效的 JSON 对象。');
+  const patch={};
+  if(obj.schema===LEAF_SUITE_SCHEMA||obj.api){
+    const api=obj.api||{};
+    if(api.baseUrl)patch.url=String(api.baseUrl).trim();
+    if(api.apiKey)patch.key=String(api.apiKey).trim();
+    if(api.model)patch.model=String(api.model).trim();
+    if(api.visionModel!==undefined)patch.vision=String(api.visionModel||'').trim();
+    if(typeof api.streamMode==='boolean')patch.stream=api.streamMode;
+    const tr=obj.translate||{};
+    if(tr.lang)patch.lang=String(tr.lang).trim();
+    if(['dual','only','read'].includes(tr.mode))patch.mode=tr.mode;
+    if(typeof tr.style==='string')patch.style=tr.style.slice(0,800);
+    if(typeof tr.select==='boolean')patch.select=tr.select;
+    if(typeof tr.single==='boolean')patch.single=tr.single;
+    if(typeof tr.visibleOnly==='boolean')patch.visibleOnly=tr.visibleOnly;
+  }else if(obj.url||obj.key||obj.apiBase||obj.apiKey||obj.baseUrl){
+    const base=obj.url||obj.apiBase||obj.baseUrl;
+    if(base)patch.url=String(base).trim();
+    const key=obj.key||obj.apiKey;
+    if(key)patch.key=String(key).trim();
+    if(obj.model)patch.model=String(obj.model).trim();
+    const vis=obj.vision??obj.visionModel;
+    if(vis!==undefined)patch.vision=String(vis||'').trim();
+    if(typeof obj.stream==='boolean')patch.stream=obj.stream;
+    else if(typeof obj.streamMode==='boolean')patch.stream=obj.streamMode;
+    if(obj.lang)patch.lang=String(obj.lang).trim();
+    if(['dual','only','read'].includes(obj.mode))patch.mode=obj.mode;
+    if(typeof obj.style==='string')patch.style=obj.style.slice(0,800);
+    if(typeof obj.select==='boolean')patch.select=obj.select;
+    if(typeof obj.single==='boolean')patch.single=obj.single;
+    if(typeof obj.visibleOnly==='boolean')patch.visibleOnly=obj.visibleOnly;
+  }else{
+    throw Error('未在 JSON 中识别到可导入的 Leaf 系列接口配置。');
+  }
+  if(patch.url){
+    endpoint({...defaults,...patch,key:patch.key||'sk-placeholder',model:patch.model||'model'});
+  }
+  return patch;
 }

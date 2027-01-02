@@ -325,6 +325,23 @@ async function handle(m,sender){
     return;
   }
   if(m.op==='config')return settings();
+  if(m.op==='suiteExport')return buildLeafSuiteExport(await settings(),!!m.includeKey);
+  if(m.op==='suiteImport'){
+    const current=await settings();
+    const patch=parseLeafSuiteImport(m.raw);
+    const merged={...defaults,...current,...patch};
+    const prevOrigin=(()=>{try{return new URL(current.url).origin}catch{return ''}})();
+    const nextOrigin=(()=>{try{return new URL(merged.url).origin}catch{return ''}})();
+    if(!patch.key&&prevOrigin&&nextOrigin&&prevOrigin!==nextOrigin)merged.key='';
+    if(merged.url)endpoint({...merged,key:merged.key||'sk-placeholder',model:merged.model||'model'});
+    await locked;
+    await stopAll();
+    await chrome.storage.local.set({config:merged});
+    for(const tab of await chrome.tabs.query({})){
+      if(tab.id>=0)tell(tab.id,{op:'pref',select:merged.select}).catch(()=>{});
+    }
+    return merged;
+  }
   if(m.op==='models')return models(m.c);
   if(m.op==='save'||m.op==='test'){
     const c={...defaults,...m.c};

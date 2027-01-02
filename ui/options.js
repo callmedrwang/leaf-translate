@@ -66,10 +66,36 @@ $('form').onsubmit=async e=>{
 $('clear').onclick=async()=>{
   if(confirm('清除本机保存的密钥和翻译偏好？')){await call('clear');location.reload()}
 };
-call('config').then(c=>{
+function fillForm(c){
+  let u;
+  try{u=new URL(c.url||'')}catch{}
+  lastOrigin=u?.origin||'';
   for(const k of fields){
     const el=$(k);
     if(el.type==='checkbox')el.checked=!!c[k];else el.value=c[k]||'';
   }
   urlChange();
-}).catch(e=>message(e.message,true));
+}
+$('suiteExport').onclick=async()=>{
+  try{
+    const payload=await call('suiteExport',{includeKey:$('exportIncludeKey').checked});
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download='leaf-suite-config.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    message($('exportIncludeKey').checked?'已导出含密钥的 leaf-suite/v1 配置，请妥善保管。':'已导出 leaf-suite/v1 配置（不含密钥）。',false,'suiteMsg');
+  }catch(e){message(e.message,true,'suiteMsg')}
+};
+$('suiteImport').onclick=()=>$('suiteFile').click();
+$('suiteFile').onchange=async e=>{
+  const file=e.target.files?.[0];
+  e.target.value='';
+  if(!file)return;
+  try{
+    const merged=await call('suiteImport',{raw:await file.text()});
+    fillForm(merged);
+    message(merged.key?'已导入并保存配置（可直接用于页译）。':'已导入配置（文件中不含密钥，如更换了服务商请补充 API Key 后保存）。',false,'suiteMsg');
+  }catch(err){message(err.message,true,'suiteMsg')}
+};
+call('config').then(fillForm).catch(e=>message(e.message,true));
