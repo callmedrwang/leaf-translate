@@ -16,6 +16,10 @@
 - 暂停、继续、每批自动暂停、失败重试和强制重译
 - 集中式站点规则管理与常见敏感网站（网银、支付、密码管理器等）默认保护
 
+## 1.4.2 更新内容
+
+- **Leaf 三件套配置互通（`leaf-suite/v1`）**：设置页新增统一 JSON 配置导出/导入（默认不含密钥，可勾选包含 API Key 用于本机备份），可与姐妹项目 **[页读 · Leaf Read](https://github.com/callmedrwang/LeafRead)**、**[页题 · Leaf Quiz](https://github.com/callmedrwang/leaf-quiz)** 一键互相导入复用；更换服务商域名且导入文件未含密钥时自动清空旧密钥以防错发
+
 ## 1.4.1 更新内容
 
 - **同步分层源码目录并配置自动化校验**：对齐仓库分支与 `1.4.x` 分层目录结构，新增 GitHub Actions 自动校验 `manifest.json` / `worker.js` 文件完整性并运行单元测试

@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>页译 · 设置</title><link rel="stylesheet" href="ui.css"></head>
 <body class="opts">
-<header><img src="../icons/icon48.png" width="39" height="39" alt=""><div><strong>页译</strong><small>LEAF TRANSLATE</small></div><span class="right">扩展设置 · 1.4.1</span></header>
+<header><img src="../icons/icon48.png" width="39" height="39" alt=""><div><strong>页译</strong><small>LEAF TRANSLATE</small></div><span class="right">扩展设置 · 1.4.2</span></header>
 <main>
 <nav><button id="modelTab" class="chosen">模型与语言</button><button id="cacheTab">缓存与暂停</button><button id="sitesTab">站点与隐私</button></nav>
 <div id="readingPanel" hidden>
@@ -77,6 +77,13 @@
 </section>
 <div class="bar"><button type="button" id="clear">清除配置</button><span id="msg" role="status"></span><button class="primary right" type="submit">保存设置</button></div>
 </form>
+<section>
+<h2>Leaf 三件套配置互通（页译 · 页读 · 页题）</h2>
+<p>采用统一 <code>leaf-suite/v1</code> JSON 格式，一次配置可在页译、页读、页题之间互相导入复用，也可在更新或重装扩展后一键恢复。</p>
+<label class="check"><input id="exportIncludeKey" type="checkbox">导出时包含 API Key（仅限个人本机备份，请勿分享含密钥的文件）</label>
+<div class="row" style="margin-top:12px"><button class="light" id="suiteExport" type="button">导出三件套配置 JSON</button><button class="light" id="suiteImport" type="button">导入配置 JSON</button><input id="suiteFile" type="file" accept=".json,application/json" hidden></div>
+<p id="suiteMsg" role="status" hidden></p>
+</section>
 <section class="tips"><h2>阅读电子书</h2><p>在 Z-Library 中打开书籍，点击扩展并选择「阅读侧栏」或顶部「侧栏」打开浏览器原生侧栏。翻页后稍等片刻，译文会自动更新。无法读取的图片书页可以用「截图翻译」。</p>
 <p>Alt + Shift + T　网页翻译 / 恢复原文<br>Alt + Shift + R　打开 / 关闭阅读侧栏<br>Alt + Shift + X　翻译选中文字</p></section>
 </div></main><script src="ui.js"></script><script src="options.js"></script><script src="reading.js"></script><script src="sites.js"></script></body></html>
